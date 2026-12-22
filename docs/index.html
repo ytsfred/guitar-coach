@@ -49,10 +49,10 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   padding-left:max(16px, env(safe-area-inset-left, 0px));padding-right:max(16px, env(safe-area-inset-right, 0px));
   padding-top:max(12px, env(safe-area-inset-top, 0px));padding-bottom:0}
 
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.top h1{margin:0;font-size:17px;letter-spacing:.5px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.top h1{margin:0;font-size:17px;letter-spacing:.5px;white-space:nowrap}
 .switch{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
-.switch button{border:0;background:transparent;padding:6px 12px;border-radius:9px;font-size:14px;color:var(--muted)}
+.switch button{border:0;background:transparent;padding:6px 10px;border-radius:9px;font-size:14px;color:var(--muted);white-space:nowrap}
 .switch button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
 
 .strip{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
@@ -164,6 +164,7 @@ const CHORDS = {
   Em: { frets: [0, 2, 2, 0, 0, 0],  fingers: [0, 2, 3, 0, 0, 0] },
   Am: { frets: [-1, 0, 2, 2, 1, 0], fingers: [0, 0, 2, 3, 1, 0] },
   C:  { frets: [-1, 3, 2, 0, 1, 0], fingers: [0, 3, 2, 0, 1, 0] },
+  D:  { frets: [-1, -1, 0, 2, 3, 2], fingers: [0, 0, 0, 1, 3, 2] },
   G:  { frets: [3, 2, 0, 0, 0, 3],  fingers: [2, 1, 0, 0, 0, 3] },
 };
 
@@ -183,6 +184,12 @@ const SESSIONS = [
     { min: 20, short: 'Am⇄C',  title: 'Am 和 C 来回换', chords: ['Am', 'C'], tip: '只挪无名指，食指和中指不抬。每个扫 4 下。' },
     { min: 10, short: '转圈',  title: 'Em → Am → C → Am', chords: ['Em', 'Am', 'C', 'Am'], tip: '一圈一圈弹，每个扫 4 下。' },
     { min: 5,  short: '放松',  title: '放松', chords: [], tip: '甩甩手。' + PASS },
+  ]},
+  { name: '日落大道 · 副歌', segs: [
+    { min: 1, short: '调音',    title: '调音', chords: [], tip: '用手机调音器 App 把六根弦调准，调好再回来点「下一段」。练和弦时可以不夹变调夹，想跟原唱合就夹第 4 品（所用谱子标原调 B、G 调指法），唱着太高就往低品挪。' },
+    { min: 3, short: 'D',       title: 'D 单练', chords: ['D'], tip: '只练 D：按上、扫一下、松开，听 4–1 弦四根弦响不响。6、5 弦不扫，4 弦空弦。' },
+    { min: 3, short: 'C/Em⇄D',  title: 'C 换 D，再练 Em 换 D', chords: ['C', 'D', 'C', 'D', 'Em', 'D', 'Em', 'D'], tip: '先练 C 换 D，再练 Em 换 D，慢慢来。不急着快，每次把 D 的四根弦按实。' },
+    { min: 3, short: '副歌循环', title: 'C → D → Em → D 循环', chords: ['C', 'D', 'Em', 'D'], beats: 2, tip: '每个和弦只往下扫一下，数两拍再换。先别唱，能连着转 4 圈不断再跟着哼；练和弦可不夹变调夹，想跟原唱合就夹第 4 品（原调 B、G 调指法），唱着太高就往低品挪。' },
   ]},
 ];
 
@@ -222,6 +229,7 @@ function chordSVG(key) {
 
 // ---------- 渲染 ----------
 const seg = () => SESSIONS[state.s].segs[state.i];
+const beatsPer = () => seg().beats || 4;
 const fmt = t => { t = Math.max(0, Math.ceil(t)); return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 
 function renderTabs() {
@@ -238,16 +246,18 @@ function renderChords() {
   const ch = seg().chords;
   if (!ch.length) { $('chords').innerHTML = `<div class="empty"><b>不按和弦</b>这一段看上面的提示</div>`; return; }
   if (ch.length === 1) { $('chords').innerHTML = `<div class="chord"><div class="name">${ch[0]}</div>${chordSVG(ch[0])}</div>`; return; }
-  const bar = state.beat < 0 ? 0 : Math.floor(state.beat / 4);
+  const b = beatsPer();
+  const bar = state.beat < 0 ? 0 : Math.floor(state.beat / b);
   const cur = ch[bar % ch.length], nxt = ch[(bar + 1) % ch.length];
-  const ready = state.beat >= 0 && state.beat % 4 === 3;
+  const ready = state.beat >= 0 && state.beat % b === b - 1;
   $('chords').innerHTML =
     `<div class="chord"><div class="name">${cur}</div>${chordSVG(cur)}<div class="lbl">现在</div></div>` +
     `<div class="chord next ${ready ? 'ready' : ''}"><div class="name">${nxt}</div>${chordSVG(nxt)}<div class="lbl">下一个</div></div>`;
 }
 function renderBeats() {
-  const on = state.beat < 0 ? -1 : state.beat % 4;
-  $('beats').innerHTML = [0, 1, 2, 3].map(k => `<div class="beat ${k === on ? 'on' : ''} ${k === 0 ? 'one' : ''}">${k + 1}</div>`).join('');
+  const b = beatsPer();
+  const on = state.beat < 0 ? -1 : state.beat % b;
+  $('beats').innerHTML = Array.from({ length: b }, (_, k) => `<div class="beat ${k === on ? 'on' : ''} ${k === 0 ? 'one' : ''}">${k + 1}</div>`).join('');
 }
 function renderPanel() {
   $('segTitle').textContent = seg().title;
@@ -276,8 +286,9 @@ function tone(t, freq, vol, len) {
   o.start(t); o.stop(t + len + 0.02);
 }
 function schedule() {
+  const b = beatsPer();
   while (nextTime < ac.currentTime + 0.12) {
-    const one = beatN % 4 === 0;
+    const one = beatN % b === 0;
     tone(nextTime, one ? 1600 : 1000, one ? 0.7 : 0.35, 0.06);
     queue.push({ t: nextTime, b: beatN });
     nextTime += 60 / state.bpm;
@@ -358,6 +369,10 @@ function showPractice(on) {
 }
 function finish() {
   state.running = false; stopMetro(); keepAwake(false);
+  const mins = SESSIONS[state.s].segs.reduce((sum, g) => sum + g.min, 0);
+  const dur = mins % 60 === 0 ? `${mins / 60} 小时` : `${mins} 分钟`;
+  $('log').textContent = `吉他 ${dur} [[12 周计划]]`;
+  $('copy').textContent = '复制';
   showPractice(false);
 }
 function reset(s) {
